@@ -11,7 +11,7 @@ COPY packages packages
 COPY services services
 COPY apps/api apps/api
 COPY prompts prompts
-COPY evals/cassette[s] evals/cassettes/
+COPY evals evals
 RUN mkdir -p /data && chown node:node /data
 USER node
 ENV NODE_ENV=production

@@ -2,8 +2,7 @@
 # Baseline mode by default: no API key and no cost. See docs/RUNBOOK.md for the other modes.
 services:
   erp:
-    build: { context: ., dockerfile: infra/Dockerfile.services }
-    image: dispatch-copilot-services
+    build: &services { context: ., dockerfile: infra/Dockerfile.services }
     command: ['npm', 'start', '-w', 'services/mock-erp']
     environment:
       BUSINESS_DATE: ${BUSINESS_DATE:-2026-10-06}
@@ -14,7 +13,7 @@ services:
       retries: 20
 
   api:
-    image: dispatch-copilot-services
+    build: *services
     command: ['npm', 'start', '-w', 'apps/api']
     environment:
       ERP_BASE_URL: http://erp:4001
