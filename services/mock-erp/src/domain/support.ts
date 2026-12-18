@@ -1,4 +1,5 @@
 // Small helpers shared by all documents: the history log, number ranges, rounding.
+import { now } from '../clock';
 import { eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../db/client';
 import { counters, documentEvents } from '../db/schema';
@@ -24,7 +25,7 @@ export async function logEvent(
     details?: Record<string, unknown>;
   },
 ) {
-  await conn.insert(documentEvents).values({ ...e, details: e.details ?? {}, at: new Date() });
+  await conn.insert(documentEvents).values({ ...e, details: e.details ?? {}, at: now() });
 }
 
 export async function logStatusChange(

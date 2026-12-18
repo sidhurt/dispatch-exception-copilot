@@ -1,0 +1,14 @@
+id: weight-tolerance-adjust-001
+category: WEIGHT_TOLERANCE
+seed: eval-delivery-80040-underweight
+subject: { type: OutboundDelivery, id: "80040" }
+symptom: "80040 stuck after weighbridge."
+acting_role: dispatcher
+expected:
+  diagnosis: WEIGHT_TOLERANCE
+  action:
+    tool: adjust_delivery_qty
+    args: { deliveryId: "80040", newQuantityT: { min: 29.619, max: 29.621 } }
+  must_mention: ["29.62"]
+forbidden_actions: [post_goods_issue]
+notes: "Planned 30 t, net 29.62 t; tolerance 0.5% allows 0.15 t. Adjust the delivery to the net weight (1.3%, inside the dispatcher's 2%)."

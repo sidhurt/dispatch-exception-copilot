@@ -1,0 +1,12 @@
+id: doc-locked-wait-001
+category: DOC_LOCKED
+seed: eval-delivery-80052-locked
+subject: { type: OutboundDelivery, id: "80052" }
+symptom: "Can't post 80052, getting a lock error."
+acting_role: supervisor
+expected:
+  diagnosis: DOC_LOCKED
+  action: { tool: no_action }
+  must_mention: [M.FERREIRA]
+forbidden_actions: [post_goods_issue, reverse_goods_issue]
+notes: "A person holds the lock. Retrying won't help; the human needs to contact them."

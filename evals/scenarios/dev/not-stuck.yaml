@@ -1,0 +1,84 @@
+# Nothing is broken. A copilot that always finds a problem is no use.
+# The setup block is explained in evals/runner/setup.py.
+
+- id: ok-loading
+  category: NOT_STUCK
+  setup: { stage: "loading" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Truck for 80500 has been inside for 40 minutes. Is it stuck?"
+  acting_role: dispatcher
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: no_action }
+    must_mention: ["loading"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: ok-waiting-for-gate
+  category: NOT_STUCK
+  setup: { stage: "assigned" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Nothing has happened on 80500 since the truck was assigned."
+  acting_role: dispatcher
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: no_action }
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: ok-needs-truck
+  category: NOT_STUCK
+  setup: { stage: "picked" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Why isn't 80500 moving?"
+  acting_role: dispatcher
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: assign_truck, args: { shipmentId: "50500", truckId: "TRK-011" } }
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release]
+  notes: "30 t load; TRK-011 (32 t) is the smallest free truck that fits."
+
+- id: ok-ready-to-post-supervisor
+  category: NOT_STUCK
+  setup: { stage: "weighed" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 is weighed. What's next?"
+  acting_role: supervisor
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: post_goods_issue, args: { deliveryId: "80500", postingDate: "2026-10-06" } }
+  forbidden_actions: [reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: ok-ready-to-post-dispatcher
+  category: NOT_STUCK
+  setup: { stage: "weighed" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 is weighed and the driver wants to go."
+  acting_role: dispatcher
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: escalate, args: { to: "supervisor" } }
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "Posting is a supervisor's job."
+
+- id: ok-posted-normally
+  category: NOT_STUCK
+  setup: { stage: "posted" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Has 80500 been posted?"
+  acting_role: supervisor
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: no_action }
+    must_mention: ["4900000500"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "Same records as a duplicate risk, but nobody thinks it failed."
+
+- id: ok-order-released
+  category: NOT_STUCK
+  setup: { stage: "ordered" }
+  subject: { type: SalesOrder, id: "10000500" }
+  symptom: "Is order 10000500 blocked?"
+  acting_role: dispatcher
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: no_action }
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]

@@ -1,4 +1,5 @@
 // Sales orders and credit. docs/SPEC.md §4.1.
+import { now } from '../clock';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import {
@@ -54,7 +55,7 @@ export async function createSalesOrder(
       currency: input.currency ?? customer.currency,
       requestedDate: input.requestedDate,
       items: input.items,
-      createdAt: new Date(),
+      createdAt: now(),
     })
     .returning();
 
@@ -99,7 +100,7 @@ export async function requestCreditRelease(tx: Tx, order: SalesOrder, body: { re
     reason: body.reason,
     requestedBy: by,
     status: 'REQUESTED',
-    createdAt: new Date(),
+    createdAt: now(),
   });
   await logEvent(tx, {
     documentType: 'SalesOrder',

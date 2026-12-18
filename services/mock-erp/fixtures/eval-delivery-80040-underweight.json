@@ -1,0 +1,79 @@
+{
+  "salesOrders": [
+    {
+      "salesOrderId": "10000121",
+      "customerId": "C1001",
+      "plantId": "KC01",
+      "status": "DELIVERY_CREATED",
+      "orderValue": 3000,
+      "currency": "USD",
+      "requestedDate": "2026-10-06",
+      "items": [
+        {
+          "itemNo": 10,
+          "materialId": "OPC53-BAG",
+          "quantityT": 30
+        }
+      ],
+      "createdAt": "2026-10-06T06:00:00Z"
+    }
+  ],
+  "outboundDeliveries": [
+    {
+      "deliveryId": "80040",
+      "salesOrderId": "10000121",
+      "customerId": "C1001",
+      "plantId": "KC01",
+      "shipmentId": "50055",
+      "status": "PICKED",
+      "notes": "",
+      "items": [
+        {
+          "itemNo": 10,
+          "materialId": "OPC53-BAG",
+          "slocId": "FG01",
+          "batchId": "B2610-0141",
+          "plannedQtyT": 30,
+          "confirmedQtyT": null
+        }
+      ],
+      "createdAt": "2026-10-06T06:10:00Z"
+    }
+  ],
+  "shipments": [
+    {
+      "shipmentId": "50055",
+      "deliveryId": "80040",
+      "truckId": "TRK-011",
+      "status": "GROSS_DONE",
+      "tareT": 14,
+      "grossT": 43.62,
+      "netT": 29.62
+    }
+  ],
+  "weighmentEvents": [
+    {
+      "weighmentId": "104",
+      "shipmentId": "50055",
+      "kind": "TARE",
+      "weightT": 14,
+      "recordedAt": "2026-10-06T08:10:00Z"
+    },
+    {
+      "weighmentId": "105",
+      "shipmentId": "50055",
+      "kind": "GROSS",
+      "weightT": 43.62,
+      "recordedAt": "2026-10-06T08:45:00Z"
+    }
+  ],
+  "trucks": [
+    {
+      "truckId": "TRK-011",
+      "carrierId": "CR01",
+      "registrationNo": "KX-71-4471",
+      "capacityT": 32,
+      "status": "ASSIGNED"
+    }
+  ]
+}

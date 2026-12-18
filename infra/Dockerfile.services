@@ -1,0 +1,17 @@
+# The mock ERP and the copilot API. Same image, different command (docker-compose.yml).
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/contracts/package.json packages/contracts/
+COPY services/mock-erp/package.json services/mock-erp/
+COPY apps/api/package.json apps/api/
+COPY apps/console/package.json apps/console/
+RUN npm ci --no-audit --no-fund
+COPY packages packages
+COPY services services
+COPY apps/api apps/api
+COPY prompts prompts
+COPY evals/cassette[s] evals/cassettes/
+RUN mkdir -p /data && chown node:node /data
+USER node
+ENV NODE_ENV=production

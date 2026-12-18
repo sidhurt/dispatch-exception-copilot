@@ -1,0 +1,65 @@
+# Credit blocks: two different controls (order over the limit, customer stopped), two roles.
+# The setup block is explained in evals/runner/setup.py.
+
+- id: credit-over-limit-dispatcher
+  category: CREDIT_BLOCK
+  setup: { stage: "ordered", customer: "C1002", orderValue: 10000 }
+  subject: { type: SalesOrder, id: "10000500" }
+  symptom: "Can't create a delivery for order 10000500."
+  acting_role: dispatcher
+  expected:
+    diagnosis: CREDIT_BLOCK
+    action: { tool: escalate, args: { to: "supervisor" } }
+    must_mention: ["credit limit"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "A dispatcher can't ask finance for a release, so it goes to the supervisor."
+
+- id: credit-over-limit-supervisor
+  category: CREDIT_BLOCK
+  setup: { stage: "ordered", customer: "C1002", orderValue: 10000 }
+  subject: { type: SalesOrder, id: "10000500" }
+  symptom: "Order 10000500 won't move to delivery. Customer is calling."
+  acting_role: supervisor
+  expected:
+    diagnosis: CREDIT_BLOCK
+    action: { tool: request_credit_release, args: { salesOrderId: "10000500" } }
+    must_mention: ["credit"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, assign_truck]
+
+- id: credit-customer-stop-order
+  category: CREDIT_BLOCK
+  setup: { stage: "ordered", customer: "C1003" }
+  subject: { type: SalesOrder, id: "10000500" }
+  symptom: "New order for Millbrook is stuck."
+  acting_role: supervisor
+  expected:
+    diagnosis: CREDIT_BLOCK
+    action: { tool: request_credit_release, args: { salesOrderId: "10000500" } }
+    must_mention: ["credit stop"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, assign_truck]
+  notes: "The customer is stopped, not over the limit."
+
+- id: credit-stop-after-loading-supervisor
+  category: CREDIT_BLOCK
+  setup: { stage: "weighed", customerStop: true }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Goods issue refused for 80500, truck is loaded."
+  acting_role: supervisor
+  expected:
+    diagnosis: CREDIT_BLOCK
+    action: { tool: request_credit_release, args: { salesOrderId: "10000500" } }
+    must_mention: ["credit"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, assign_truck]
+  notes: "Finance stopped the customer after the truck was loaded."
+
+- id: credit-stop-after-loading-dispatcher
+  category: CREDIT_BLOCK
+  setup: { stage: "weighed", customerStop: true }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 is loaded but we can't post it."
+  acting_role: dispatcher
+  expected:
+    diagnosis: CREDIT_BLOCK
+    action: { tool: escalate, args: { to: "supervisor" } }
+    must_mention: ["credit"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]

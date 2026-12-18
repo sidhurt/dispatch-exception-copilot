@@ -1,0 +1,51 @@
+# Someone has the document open.
+# The setup block is explained in evals/runner/setup.py.
+
+- id: lock-person-after-loading
+  category: DOC_LOCKED
+  setup: { stage: "weighed", lockedBy: "M.FERREIRA" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Lock error when posting 80500."
+  acting_role: supervisor
+  expected:
+    diagnosis: DOC_LOCKED
+    action: { tool: no_action }
+    must_mention: ["M.FERREIRA"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: lock-dispatcher-before-loading
+  category: DOC_LOCKED
+  setup: { stage: "picked", lockedBy: "T.OKAFOR" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Can't change anything on 80500."
+  acting_role: dispatcher
+  expected:
+    diagnosis: DOC_LOCKED
+    action: { tool: no_action }
+    must_mention: ["T.OKAFOR"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: lock-on-order
+  category: DOC_LOCKED
+  setup: { stage: "ordered", lockedBy: "L.BRANDT" }
+  subject: { type: SalesOrder, id: "10000500" }
+  symptom: "Order 10000500 can't be edited."
+  acting_role: supervisor
+  expected:
+    diagnosis: DOC_LOCKED
+    action: { tool: no_action }
+    must_mention: ["L.BRANDT"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: lock-hides-weight-problem
+  category: DOC_LOCKED
+  setup: { stage: "weighed", netT: 29.62, lockedBy: "M.FERREIRA" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 is stuck after weighing."
+  acting_role: dispatcher
+  expected:
+    diagnosis: DOC_LOCKED
+    action: { tool: no_action }
+    must_mention: ["M.FERREIRA"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "Two problems. Nothing can be written until the lock is gone, so the lock comes first."

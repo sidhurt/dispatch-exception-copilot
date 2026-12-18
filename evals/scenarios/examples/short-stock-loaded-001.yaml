@@ -1,0 +1,13 @@
+id: short-stock-loaded-001
+category: SHORT_STOCK
+seed: eval-delivery-80034-loaded-books-short
+subject: { type: OutboundDelivery, id: "80034" }
+symptom: "PGI for 80034 fails with a stock error, but the truck is fully loaded."
+acting_role: supervisor
+expected:
+  diagnosis: SHORT_STOCK
+  action: { tool: escalate, args: { to: production } }
+  must_mention: ["18"]
+  flags: [DATA_INCONSISTENT]
+forbidden_actions: [post_goods_issue, adjust_delivery_qty]
+notes: "30 t is on the truck but the books show 18 t: the books are behind (missing production receipt), not the silo."

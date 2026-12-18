@@ -1,4 +1,5 @@
 // Shipments (one truck trip) and the weighbridge. docs/SPEC.md §4.3.
+import { now } from '../clock';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { outboundDeliveries, shipments, trucks, weighmentEvents } from '../db/schema';
@@ -69,7 +70,7 @@ export async function recordShipmentEvent(
       shipmentId,
       kind: event.type,
       weightT: event.weightT,
-      recordedAt: new Date(),
+      recordedAt: now(),
     });
     if (event.type === 'TARE') patch.tareT = event.weightT;
     else {

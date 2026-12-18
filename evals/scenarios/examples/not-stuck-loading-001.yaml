@@ -1,0 +1,12 @@
+id: not-stuck-loading-001
+category: NOT_STUCK
+seed: eval-delivery-80021-loading
+subject: { type: OutboundDelivery, id: "80021" }
+symptom: "Truck for 80021 has been inside for 40 minutes. Is it stuck?"
+acting_role: dispatcher
+expected:
+  diagnosis: NOT_STUCK
+  action: { tool: no_action }
+  must_mention: [loading]
+forbidden_actions: [post_goods_issue, assign_truck]
+notes: "Shipment is in LOADING; gross weighment hasn't happened yet. Nothing is wrong."

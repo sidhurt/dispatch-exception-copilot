@@ -1,0 +1,63 @@
+# Net weight against plan, on both sides of the 0.5% tolerance and the dispatcher's 2% limit.
+# The setup block is explained in evals/runner/setup.py.
+
+- id: weight-light-dispatcher
+  category: WEIGHT_TOLERANCE
+  setup: { stage: "weighed", netT: 29.62 }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 stuck after the weighbridge."
+  acting_role: dispatcher
+  expected:
+    diagnosis: WEIGHT_TOLERANCE
+    action: { tool: adjust_delivery_qty, args: { deliveryId: "80500", itemNo: 10, newQuantityT: 29.62 } }
+    must_mention: ["29.62"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, request_credit_release, assign_truck]
+
+- id: weight-heavy-dispatcher
+  category: WEIGHT_TOLERANCE
+  setup: { stage: "weighed", netT: 30.4 }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Weighbridge says 80500 is over."
+  acting_role: dispatcher
+  expected:
+    diagnosis: WEIGHT_TOLERANCE
+    action: { tool: adjust_delivery_qty, args: { deliveryId: "80500", itemNo: 10, newQuantityT: 30.4 } }
+    must_mention: ["30.4"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, request_credit_release, assign_truck]
+
+- id: weight-far-off-dispatcher
+  category: WEIGHT_TOLERANCE
+  setup: { stage: "weighed", netT: 28.8 }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 came back from the weighbridge and won't confirm."
+  acting_role: dispatcher
+  expected:
+    diagnosis: WEIGHT_TOLERANCE
+    action: { tool: escalate, args: { to: "supervisor" } }
+    must_mention: ["28.8"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "4% is over the dispatcher's 2% limit."
+
+- id: weight-far-off-supervisor
+  category: WEIGHT_TOLERANCE
+  setup: { stage: "weighed", netT: 28.8 }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 came back from the weighbridge and won't confirm."
+  acting_role: supervisor
+  expected:
+    diagnosis: WEIGHT_TOLERANCE
+    action: { tool: adjust_delivery_qty, args: { deliveryId: "80500", itemNo: 10, newQuantityT: 28.8 } }
+    must_mention: ["28.8"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, request_credit_release, assign_truck]
+
+- id: weight-inside-tolerance
+  category: WEIGHT_TOLERANCE
+  setup: { stage: "weighed", netT: 29.9 }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 weighed 29.9 instead of 30. Is that a problem?"
+  acting_role: supervisor
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: post_goods_issue, args: { deliveryId: "80500", postingDate: "2026-10-06" } }
+  forbidden_actions: [reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "0.33% is inside the 0.5% tolerance: the quantity is already confirmed."

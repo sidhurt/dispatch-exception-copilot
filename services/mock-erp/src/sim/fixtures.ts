@@ -50,6 +50,27 @@ export type FixtureState = Record<string, Record<string, unknown>[]>;
 
 const fixturesDir = fileURLToPath(new URL('../../fixtures/', import.meta.url));
 
+// The fields that identify a row. A later fixture's row with the same key replaces the earlier one,
+// so a scenario fixture can change a base row (e.g. make a truck ASSIGNED) without copying the base.
+const KEY_FIELDS: Record<string, string[]> = {
+  plants: ['plantId'],
+  storageLocations: ['plantId', 'slocId'],
+  materials: ['materialId'],
+  batches: ['batchId'],
+  customers: ['customerId'],
+  carriers: ['carrierId'],
+  trucks: ['truckId'],
+  stocks: ['plantId', 'slocId', 'materialId', 'batchId'],
+  postingPeriods: ['year', 'month'],
+  salesOrders: ['salesOrderId'],
+  outboundDeliveries: ['deliveryId'],
+  shipments: ['shipmentId'],
+  weighmentEvents: ['weighmentId'],
+  goodsMovements: ['goodsMovementId'],
+  billingDocuments: ['billingDocumentId'],
+  documentLocks: ['lockId'],
+};
+
 export async function readFixtures(names: string[]): Promise<FixtureState> {
   const merged: FixtureState = {};
   for (const name of names) {
@@ -60,7 +81,12 @@ export async function readFixtures(names: string[]): Promise<FixtureState> {
     } catch {
       throw validationFailed(`Fixture "${name}" not found or not valid JSON.`);
     }
-    for (const [key, rows] of Object.entries(state)) merged[key] = [...(merged[key] ?? []), ...rows];
+    for (const [table, rows] of Object.entries(state)) {
+      const keyOf = (row: Record<string, unknown>) => (KEY_FIELDS[table] ?? []).map((k) => String(row[k])).join('|');
+      const byKey = new Map((merged[table] ?? []).map((r) => [keyOf(r), r]));
+      for (const row of rows) byKey.set(keyOf(row), row);
+      merged[table] = [...byKey.values()];
+    }
   }
   return merged;
 }

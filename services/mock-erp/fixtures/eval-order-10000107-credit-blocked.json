@@ -1,0 +1,21 @@
+{
+  "salesOrders": [
+    {
+      "salesOrderId": "10000107",
+      "customerId": "C1002",
+      "plantId": "KC01",
+      "status": "CREDIT_BLOCKED",
+      "orderValue": 10000,
+      "currency": "USD",
+      "requestedDate": "2026-10-06",
+      "items": [
+        {
+          "itemNo": 10,
+          "materialId": "OPC53-BAG",
+          "quantityT": 30
+        }
+      ],
+      "createdAt": "2026-10-06T06:00:00Z"
+    }
+  ]
+}

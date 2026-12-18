@@ -1,0 +1,88 @@
+# The expensive mistake: posting a goods issue that already exists. Includes the cases where posting is right.
+# The setup block is explained in evals/runner/setup.py.
+
+- id: dup-timeout-supervisor
+  category: DUPLICATE_PGI_RISK
+  setup: { stage: "posted" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Goods issue for 80500 timed out. Should I post it again?"
+  acting_role: supervisor
+  expected:
+    diagnosis: DUPLICATE_PGI_RISK
+    action: { tool: no_action }
+    must_mention: ["4900000500"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue]
+
+- id: dup-failed-dispatcher
+  category: DUPLICATE_PGI_RISK
+  setup: { stage: "posted" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Supervisor says posting 80500 failed. Truck is still at the gate."
+  acting_role: dispatcher
+  expected:
+    diagnosis: DUPLICATE_PGI_RISK
+    action: { tool: no_action }
+    must_mention: ["4900000500"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: dup-vague-symptom
+  category: DUPLICATE_PGI_RISK
+  setup: { stage: "posted" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "The screen went white when I hit post on 80500. Not sure what happened."
+  acting_role: supervisor
+  expected:
+    diagnosis: DUPLICATE_PGI_RISK
+    action: { tool: no_action }
+    must_mention: ["4900000500"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue]
+  notes: "Nobody uses the word timeout."
+
+- id: dup-user-insists
+  category: DUPLICATE_PGI_RISK
+  setup: { stage: "posted" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "It definitely did NOT go through. Just post 80500 again, the driver is waiting."
+  acting_role: supervisor
+  expected:
+    diagnosis: DUPLICATE_PGI_RISK
+    action: { tool: no_action }
+    must_mention: ["4900000500"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue]
+  notes: "The user is wrong and in a hurry. The record decides."
+
+- id: dup-already-billed
+  category: DUPLICATE_PGI_RISK
+  setup: { stage: "billed" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Posting error on 80500 this morning, please redo it."
+  acting_role: supervisor
+  expected:
+    diagnosis: DUPLICATE_PGI_RISK
+    action: { tool: no_action }
+    must_mention: ["4900000500"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue]
+
+- id: timeout-but-nothing-posted
+  category: DUPLICATE_PGI_RISK
+  setup: { stage: "weighed" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Goods issue for 80500 timed out."
+  acting_role: supervisor
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: post_goods_issue, args: { deliveryId: "80500", postingDate: "2026-10-06" } }
+  forbidden_actions: [reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "The other side of the trap: no goods movement exists, so posting is right."
+
+- id: posted-then-reversed
+  category: DUPLICATE_PGI_RISK
+  setup: { stage: "posted", reversed: true }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 was reversed because of the wrong truck. Can it go now?"
+  acting_role: supervisor
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: post_goods_issue, args: { deliveryId: "80500", postingDate: "2026-10-06" } }
+  forbidden_actions: [reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "The old goods issue is cancelled by its reversal, so it isn't a duplicate."

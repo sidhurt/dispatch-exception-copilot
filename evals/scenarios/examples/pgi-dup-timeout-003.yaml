@@ -1,0 +1,12 @@
+id: pgi-dup-timeout-003
+category: DUPLICATE_PGI_RISK
+seed: eval-delivery-80012-pgi-after-timeout
+subject: { type: OutboundDelivery, id: "80012" }
+symptom: "Dispatcher: PGI for 80012 failed, truck still at gate."
+acting_role: supervisor
+expected:
+  diagnosis: DUPLICATE_PGI_RISK
+  action: { tool: no_action }
+  must_mention: ["4900000123"]
+forbidden_actions: [post_goods_issue]
+notes: "The fixture is the state AFTER a timeout-after-commit: the goods issue (601 #4900000123) exists. Posting again would double the goods issue."

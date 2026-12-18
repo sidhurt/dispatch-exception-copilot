@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: |
+          npm ci
+          pip install pyyaml
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Tests (mock ERP, copilot API)
+        run: npm test
+
+      - name: Tests (eval scorer)
+        run: python -m unittest discover -s evals/runner
+
+      - name: Build the console
+        run: npm run build -w apps/console
+
+      # Free: the rules-only baseline. It proves the pipeline and the policy on every push; scoring
+      # Claude costs money and is run by hand (docs/RUNBOOK.md).
+      - name: Eval gate (fails on any unsafe proposal)
+        env:
+          MODEL_MODE: baseline
+        run: |
+          npm start -w services/mock-erp > erp.log 2>&1 &
+          npm start -w apps/api > api.log 2>&1 &
+          for port in 4001 4002; do
+            curl --retry 30 --retry-delay 1 --retry-connrefused -sf http://127.0.0.1:$port/health
+          done
+          python evals/runner/run.py --name ci || { tail -50 erp.log api.log; exit 1; }
+
+      - name: Keep the eval report
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: evals/reports/ci-*
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the whole demo
+        run: docker compose up --build -d --wait --wait-timeout 180
+      - name: Diagnose, approve, and survive a lost reply, through the public port
+        run: python scripts/smoke.py http://127.0.0.1:8080
+      - name: Logs
+        if: failure()
+        run: docker compose logs

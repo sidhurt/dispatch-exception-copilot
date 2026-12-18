@@ -357,6 +357,22 @@ describe('OData reads', () => {
 });
 
 describe('fixtures', () => {
+  it('loads every eval fixture on top of base', async () => {
+    const { readdirSync } = await import('node:fs');
+    const names = readdirSync(new URL('../fixtures/', import.meta.url)).filter((f) => f.startsWith('eval-')).map((f) => f.replace('.json', ''));
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      const r = await erp.call('POST', '/sim/reset', { fixtures: ['base', name] });
+      expect([name, r.status]).toEqual([name, 200]);
+    }
+  });
+
+  it('lets a later fixture replace a base row with the same key', async () => {
+    expect((await erp.call('POST', '/sim/reset', { fixtures: ['base', 'eval-delivery-80021-loading'] })).status).toBe(200);
+    expect((await erp.get(`/odata/Trucks('TRK-011')`)).body.status).toBe('ASSIGNED');
+    expect((await erp.get('/odata/Trucks')).body.value).toHaveLength(5);
+  });
+
   it('starts new document numbers above whatever the fixture loaded', async () => {
     const base = JSON.parse(readFileSync(new URL('../fixtures/base.json', import.meta.url), 'utf8'));
     const state = {

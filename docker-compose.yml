@@ -1,0 +1,40 @@
+# The whole demo: docker compose up --build, then http://localhost:8080
+# Baseline mode by default: no API key and no cost. See docs/RUNBOOK.md for the other modes.
+services:
+  erp:
+    build: { context: ., dockerfile: infra/Dockerfile.services }
+    image: dispatch-copilot-services
+    command: ['npm', 'start', '-w', 'services/mock-erp']
+    environment:
+      BUSINESS_DATE: ${BUSINESS_DATE:-2026-10-06}
+    restart: unless-stopped
+    healthcheck: &health
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4001/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      retries: 20
+
+  api:
+    image: dispatch-copilot-services
+    command: ['npm', 'start', '-w', 'apps/api']
+    environment:
+      ERP_BASE_URL: http://erp:4001
+      BUSINESS_DATE: ${BUSINESS_DATE:-2026-10-06}
+      MODEL_MODE: ${MODEL_MODE:-baseline}
+      COPILOT_DB_DIR: /data/copilot
+      LIVE_KEY: ${LIVE_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes: ['copilot-data:/data']
+    depends_on: { erp: { condition: service_healthy } }
+    restart: unless-stopped
+    healthcheck:
+      <<: *health
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4002/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  web:
+    build: { context: ., dockerfile: infra/Dockerfile.web }
+    ports: ['${WEB_PORT:-8080}:80']
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+
+volumes:
+  copilot-data:

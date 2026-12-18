@@ -1,7 +1,7 @@
 # SPEC — Dispatch-Exception Copilot (v1)
 
 > **Status:** FROZEN on 2026-10-03, approved by Siddharth. Any change needs an ADR.
-> **Exception:** §8 (Siddharth's components) stays open. He fills it in as he builds those parts.
+> **§8 was answered on 2026-12-18:** ADR-001, 004 and 006.
 > **Date:** 2026-10-03
 > **Company in all examples:** Kestrel Cement (fictional). All data is synthetic.
 
@@ -208,7 +208,7 @@ The tables list the fields each record has. **Bold** fields are the record's ID.
 | movementType | `601` \| `602` | 601 = goods issue for a delivery; 602 = its reversal |
 | deliveryId, plantId | string | |
 | reversesGoodsMovementId | string \| null | only set on a 602 |
-| clientReference | string \| null | the caller's label for this write, e.g. a proposal id. Stored and searchable; the ERP does **not** reject repeats. *(Added by ADR-004, pending.)* |
+| clientReference | string \| null | the caller's label for this write, e.g. a proposal id. Stored and searchable; the ERP does **not** reject repeats. *(Added by ADR-004.)* |
 | postingDate | date | which accounting period it belongs to |
 | postedAt | timestamp | |
 | postedBy | string | the user who approved it (from the `X-User` header) |
@@ -721,6 +721,22 @@ These are **engineering questions, not ERP questions.** The ERP's rules are fixe
 7. **What may each role *see*?** For example: should a dispatcher see a customer's credit limit and exposure, or only `OK`/`BLOCKED`? This decides what goes into the context pack.
 8. **If the fix the copilot would like needs a role the acting person doesn't have,** should it propose `escalate`, or propose the real action marked as "needs a supervisor"?
 9. **A proposal is approved two hours later, and the delivery has changed in the meantime.** What happens?
+
+---
+
+### 8.3 Answers (2026-12-18)
+
+| # | Answer | Where |
+|---|---|---|
+| 1–3 | The proposal id, random, stored by the ERP as `clientReference`, kept on the proposal for good. After a timeout: look first, then resend with the same id and version, or report what was found. | ADR-004 |
+| 4 | Checked before calling, for a clear message; the ERP still has the last word. `ALREADY_BILLED` either way. | ADR-006 |
+| 5 | Yes, except for a reversal. | ADR-006 |
+| 6 | In the executor. Over the limit, the proposal stays open for a supervisor. Measured from the original quantity. | ADR-006 |
+| 7 | Dispatchers see the credit status, never amounts. | ADR-006 |
+| 8 | Propose `escalate`. | ADR-006 |
+| 9 | Refused as `STALE`; diagnose again. | ADR-001 |
+
+The final types are in `packages/contracts/src/index.ts` (`Proposal`, `ExecutionResult`).
 
 ---
 

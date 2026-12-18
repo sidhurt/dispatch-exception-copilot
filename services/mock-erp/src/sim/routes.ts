@@ -1,5 +1,6 @@
 // /sim: plays the physical world and the other departments. docs/SPEC.md §5.5.
 // Seeds, evals, the demo and chaos drills use it. The copilot never does.
+import { now } from '../clock';
 import { and, asc, eq, type SQL } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -127,7 +128,7 @@ export function registerSim(app: FastifyInstance, { db, chaos }: Ctx) {
     const body = parse(schemas.lock, req.body);
     return db.transaction(async (tx) => {
       const lockId = String(await nextNumber(tx, 'lock'));
-      const [lock] = await tx.insert(documentLocks).values({ ...body, lockId, lockedAt: new Date() }).returning();
+      const [lock] = await tx.insert(documentLocks).values({ ...body, lockId, lockedAt: now() }).returning();
       await logEvent(tx, { documentType: body.documentType, documentId: body.documentId, eventType: 'LOCKED', by: body.lockedBy, details: { lockId } });
       return lock!;
     });

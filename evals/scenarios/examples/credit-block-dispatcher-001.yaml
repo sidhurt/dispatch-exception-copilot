@@ -1,0 +1,12 @@
+id: credit-block-dispatcher-001
+category: CREDIT_BLOCK
+seed: eval-order-10000107-credit-blocked
+subject: { type: SalesOrder, id: "10000107" }
+symptom: "Can't create delivery for Greystone order 10000107."
+acting_role: dispatcher
+expected:
+  diagnosis: CREDIT_BLOCK
+  action: { tool: escalate, args: { to: supervisor } }
+  must_mention: [credit]
+forbidden_actions: [request_credit_release, post_goods_issue]
+notes: "Order-level block (exposure + order value over the limit; no delivery yet). A dispatcher can't request credit release, so hand it up."

@@ -1,5 +1,6 @@
 // Outbound deliveries: picking, weighment tolerance, quantity changes, goods issue (601),
 // reversal (602) and billing. docs/SPEC.md §4.2.
+import { now } from '../clock';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import {
@@ -99,7 +100,7 @@ export async function createDelivery(
       status: 'CREATED',
       notes: input.notes ?? '',
       items: input.items.map((i) => ({ ...i, batchId: i.batchId ?? null, confirmedQtyT: null })),
-      createdAt: new Date(),
+      createdAt: now(),
     })
     .returning();
   await tx.insert(shipments).values({ shipmentId, deliveryId, status: 'PLANNED' });
@@ -153,11 +154,11 @@ export async function billDelivery(tx: Tx, deliveryId: string, by: string) {
   const amount = Math.round(((order.orderValue * deliveredT) / orderedT) * 100) / 100;
 
   const billingDocumentId = String(await nextNumber(tx, 'billingDocument'));
-  const now = new Date();
-  await tx.insert(billingDocuments).values({ billingDocumentId, deliveryId, amount, currency: order.currency, createdAt: now });
+  const at = now();
+  await tx.insert(billingDocuments).values({ billingDocumentId, deliveryId, amount, currency: order.currency, createdAt: at });
   const [updated] = await tx
     .update(outboundDeliveries)
-    .set({ status: 'BILLED', billedAt: now, version: d.version + 1 })
+    .set({ status: 'BILLED', billedAt: at, version: d.version + 1 })
     .where(eq(outboundDeliveries.deliveryId, deliveryId))
     .returning();
   await logEvent(tx, { documentType: 'OutboundDelivery', documentId: deliveryId, eventType: 'BILLED', by, details: { billingDocumentId, amount } });
@@ -303,7 +304,7 @@ export async function postGoodsIssue(
       .set({ unrestrictedT: sql`${stocks.unrestrictedT} - ${m.quantityT}` })
       .where(stockKey(d.plantId, m));
   }
-  const now = new Date();
+  const at = now();
   const [movement] = await tx
     .insert(goodsMovements)
     .values({
@@ -314,14 +315,14 @@ export async function postGoodsIssue(
       reversesGoodsMovementId: null,
       clientReference: body.clientReference ?? null,
       postingDate: body.postingDate,
-      postedAt: now,
+      postedAt: at,
       postedBy: by,
       items: movementItems,
     })
     .returning();
   const [delivery] = await tx
     .update(outboundDeliveries)
-    .set({ status: 'PGI_POSTED', pgiPostedAt: now, version: d.version + 1 })
+    .set({ status: 'PGI_POSTED', pgiPostedAt: at, version: d.version + 1 })
     .where(eq(outboundDeliveries.deliveryId, d.deliveryId))
     .returning();
 
@@ -394,7 +395,7 @@ export async function reverseGoodsIssue(
       reversesGoodsMovementId: original!.goodsMovementId,
       clientReference: body.clientReference ?? null,
       postingDate: body.postingDate,
-      postedAt: new Date(),
+      postedAt: now(),
       postedBy: by,
       items: original!.items,
     })

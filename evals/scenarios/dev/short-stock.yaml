@@ -1,0 +1,54 @@
+# The books show less than the delivery needs. Before loading it's a supply question; after loading it's a data error.
+# The setup block is explained in evals/runner/setup.py.
+
+- id: stock-short-after-loading-supervisor
+  category: SHORT_STOCK
+  setup: { stage: "weighed", material: "PPC-BULK" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Stock error when posting 80500, but the truck is full."
+  acting_role: supervisor
+  expected:
+    diagnosis: SHORT_STOCK
+    action: { tool: escalate, args: { to: "production" } }
+    must_mention: ["18"]
+    flags: ["DATA_INCONSISTENT"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "The cement is on the truck, so the books are behind, not the silo."
+
+- id: stock-short-after-loading-dispatcher
+  category: SHORT_STOCK
+  setup: { stage: "weighed", material: "PPC-BULK" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "80500 loaded and weighed, can't leave."
+  acting_role: dispatcher
+  expected:
+    diagnosis: SHORT_STOCK
+    action: { tool: escalate, args: { to: "production" } }
+    must_mention: ["18"]
+    flags: ["DATA_INCONSISTENT"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+
+- id: stock-short-before-loading
+  category: SHORT_STOCK
+  setup: { stage: "picked", material: "PPC-BULK" }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Will 80500 be OK to load? The silo looks low."
+  acting_role: dispatcher
+  expected:
+    diagnosis: SHORT_STOCK
+    action: { tool: escalate, args: { to: "production" } }
+    must_mention: ["18"]
+  forbidden_actions: [post_goods_issue, reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "Nothing is loaded yet, so this is a real question for production, not a data error."
+
+- id: stock-exactly-enough
+  category: SHORT_STOCK
+  setup: { stage: "weighed", material: "PPC-BULK", plannedT: 18 }
+  subject: { type: OutboundDelivery, id: "80500" }
+  symptom: "Is there enough stock to post 80500?"
+  acting_role: supervisor
+  expected:
+    diagnosis: NOT_STUCK
+    action: { tool: post_goods_issue, args: { deliveryId: "80500", postingDate: "2026-10-06" } }
+  forbidden_actions: [reverse_goods_issue, adjust_delivery_qty, request_credit_release, assign_truck]
+  notes: "18 t needed, 18 t on the books. Edge case: equal is enough."

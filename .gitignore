@@ -2,6 +2,7 @@
 CLAUDE.md
 AGENTS.md
 docs/LEARNING_LOG.md
+docs/HANDOVER.md
 docs/weekly/
 learn/
 
@@ -13,3 +14,7 @@ learn/
 # Build output
 node_modules/
 dist/
+
+# Eval reports: only the ones worth keeping
+evals/reports/*
+!evals/reports/baseline.*

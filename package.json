@@ -7,8 +7,12 @@
     "packages/*"
   ],
   "scripts": {
+    "demo": "node scripts/demo.mjs",
     "erp": "npm run dev -w services/mock-erp",
+    "api": "npm run dev -w apps/api",
+    "console": "npm run dev -w apps/console",
     "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "eval": "python evals/runner/run.py"
   }
 }

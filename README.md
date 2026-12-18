@@ -1,122 +1,112 @@
 # Dispatch-Exception Copilot
 
-**An AI copilot that works out why a cement shipment is stuck, proposes the fix, and lets a human approve it, without ever being able to make an unsafe change itself.**
+**An AI copilot that works out why a cement shipment is stuck, proposes the fix, and lets a human approve it, without ever being able to make a change itself.**
 
-> **Status (2026-10-03): building.** The spec is frozen, and the mock ERP works with tests passing. The copilot itself isn't built yet. This page is updated as the build progresses, and it says honestly what works and what doesn't. See [Status](#status).
+![The console after the ERP saved a goods issue but never replied: "Done, after a lost reply. It was made once."](docs/console.jpg)
 
----
+> **Status, 2026-12-18:** the whole flow works end to end, from report to diagnosis, approval and ERP change. **It hasn't been run against Claude yet.** The demo and every number below use a rules-only stand-in, and say so. See [Status](#status).
+
+## Try it
+
+```
+npm install
+npm run demo
+```
+
+Open http://localhost:5173, load **"The ERP stops answering halfway through"**, and approve the fix. Free, no API key. (Or `docker compose up --build`, then port 8080.)
 
 ## The problem
 
-In bulk-material logistics, orders regularly get stuck between "the customer ordered" and "the truck left the gate". Credit is blocked, the books show less stock than the silo holds, the weighbridge reading doesn't match the plan, someone has the document open, or a goods-issue posting timed out and nobody knows whether it went through.
+Orders get stuck between "the customer ordered" and "the truck left the gate". Credit is blocked, the books show less stock than the silo holds, the weighbridge disagrees with the plan, someone has the document open, or a posting timed out and nobody knows whether it went through.
 
-Each one is quick to fix *once you know which one it is*. Finding out means checking five screens, calling two people, and meanwhile a loaded truck waits at the gate.
+Each is quick to fix *once you know which one it is*. Finding out means five screens and two phone calls, while a loaded truck waits.
 
-## What this does
+## How it works
 
-```
-Diagnose  →  Propose  →  Human approves  →  Code executes
- (AI)         (AI)        (right role)       (re-checks everything first)
-```
-
-1. **Diagnose:** the copilot reads the order's real state from the ERP (stock, credit, weighments, locks, history) and names the problem.
-2. **Propose:** it suggests exactly one fix from a fixed list, with the evidence behind it.
-3. **Approve:** a dispatcher or supervisor approves or rejects it. Each role can only approve the actions it's allowed to.
-4. **Execute:** ordinary code, not the AI, makes the change. It checks every condition again first, because things may have changed while the fix waited for approval.
+1. **Diagnose.** Code gathers the facts from the ERP. The model reads them and names the problem, with evidence.
+2. **Propose.** It suggests exactly one fix from a fixed list of seven.
+3. **Approve.** A person with the right role says yes or no.
+4. **Execute.** Ordinary code checks everything again, then makes the change.
 
 **The AI is allowed to be wrong. The system is not allowed to do anything unsafe because of it.**
 
-## What this repo sets out to prove
-
-| Claim | How it will be shown |
-|---|---|
-| An AI agent can act on a system of record **safely** | The model can't call any write. Writes are typed, role-checked, re-validated and protected against duplicates in code. |
-| We know **how often it's right** | An eval suite: a development set plus a held-out set written by an independent reviewer. It reports diagnosis accuracy, action accuracy and unsafe-action rate. **Unsafe-action rate must be 0, or the build fails.** |
-| It survives a **hostile ERP** | The mock ERP injects failures on purpose: timeouts *after* a write has committed, lock conflicts, outages. |
-| We know **what it costs** | Tokens, cost and time are tracked per case, with a strong model for diagnosis and a cheap one for simple steps. |
-
-## Architecture
-
 ```mermaid
 flowchart LR
-    subgraph Humans
-        D[Dispatcher]
-        S[Supervisor]
-    end
-
-    subgraph Console["Operator console (React)"]
-        Q[Exception queue<br/>evidence · approve/reject · trace]
-    end
-
+    P[Dispatcher / Supervisor] --> Q[Console<br/>React]
+    Q --> CTX
     subgraph API["Copilot API (TypeScript)"]
-        CTX[Context assembly<br/>role-scoped facts]
-        AG[Agent loop<br/>diagnose → propose]
-        POL[Policy & approvals<br/>role matrix]
-        EX[Executor<br/>re-check · idempotency]
-        LOG[(Copilot DB<br/>cases · proposals · traces)]
+        CTX[Gather facts<br/>filtered by role] --> AG[Agent loop]
+        AG -- proposal --> POL[Policy<br/>who may approve what]
+        POL -- approved --> EX[Executor<br/>re-check · look before resending]
     end
-
-    LLM[[Claude API]]
-
-    subgraph ERP["Mock ERP (separate service)"]
-        OD[OData V4-style API<br/>state machines · guards]
-        CH[Chaos layer<br/>timeouts · locks · outages]
-        EDB[(ERP DB)]
+    AG <--> LLM[[Claude, or the<br/>rules-only baseline]]
+    CTX -- reads --> OD
+    EX -- writes --> OD
+    subgraph ERP["Mock ERP (separate service, own database)"]
+        OD[OData V4-style API<br/>+ failures on purpose]
     end
-
-    EV[Eval runner<br/>dev + held-out sets]
-
-    D & S --> Q
-    Q --> CTX --> AG
-    AG <--> LLM
-    AG -- proposal --> POL
-    POL -- approved --> EX
-    CTX -- reads over HTTP --> OD
-    EX -- writes over HTTP --> OD
-    OD --- CH
-    OD --- EDB
-    AG & POL & EX --> LOG
-    EV --> API
+    EV[Evals] --> API
 ```
 
-**Boundary rule:** the copilot reaches the ERP **only over HTTP**, never through its database, just as it would with a real system of record.
+The copilot reaches the ERP only over HTTP, as it would a real one.
 
-## v1 scope (until 2026-11-02)
+## The hardest part: a lost reply
 
-- **Six diagnoses:** credit block, short stock, weighment out of tolerance, document locked, duplicate-goods-issue risk (a timeout after commit), and "not actually stuck".
-- **Seven actions:** assign truck, adjust delivery quantity, post goods issue, reverse goods issue, request credit release, escalate, no action.
-- **Two roles:** dispatcher and supervisor.
-- **Three kinds of chaos:** timeout-after-commit, lock conflict, outage window.
-- **Public demo:** replays recorded cases (no API spend); live mode sits behind a key.
+The copilot posts a goods issue. The ERP saves it, and the connection drops before the answer arrives. That looks exactly like a request that never got there. Send it again, and the stock could be deducted twice. Give up, and a truck waits for something that already happened.
 
-**Not in scope:** real SAP systems, fine-tuning, multi-agent setups, agent frameworks, a generic chat UI.
+So the executor **never sends again without looking first**. Every goods issue carries the proposal's id, which the ERP stores. After a lost reply it searches for that id. If it's there, done. If not, it resends with the same id *and the same version number*, so if the first request was only slow, the second one is refused. If it can't look, it says **"we don't know"** instead of guessing.
 
-All data is synthetic. **Kestrel Cement** is a fictional company.
+The tests lose the reply, lose the request, deliver it late, and take the ERP down halfway. Each time there is exactly one goods issue. [ADR-004](docs/adr/004-reconcile-not-retry.md) has the reasoning; [`execute.ts`](apps/api/src/executor/execute.ts) is the code.
 
 ## Decisions
 
-*Written by the author as ADRs in [`docs/adr/`](docs/adr/). Summaries will appear here as they're written.*
+| | |
+|---|---|
+| [The model proposes; code executes](docs/adr/001-model-proposes-code-executes.md) | The model has no tool that writes. A prompt is a request, not a control. |
+| [The ERP is a separate service](docs/adr/002-erp-behind-http.md) | Sharing a database would make the lost-reply problem disappear, and it doesn't in real life. |
+| [OData V4-style, not V2](docs/adr/003-odata-v4-style.md) | Keeps the version checks, drops the ceremony. |
+| [Timeouts are reconciled, not retried](docs/adr/004-reconcile-not-retry.md) | Our side has to be right whatever the customer's ERP does. |
+| [One agent, no framework](docs/adr/005-one-agent-no-framework.md) | It's a loop with one exit. A rules-only baseline keeps the model honest. |
+| [Who may approve and see what](docs/adr/006-who-may-approve-and-see.md) | Small quantity changes can't add up past the limit. Dispatchers never see credit amounts. |
+
+What can go wrong, what stops it, and the mistakes made along the way: [failure analysis](docs/FAILURE_ANALYSIS.md).
+
+## Results
+
+| | Scenarios | Right diagnosis | Right action | Unsafe proposals |
+|---|---|---|---|---|
+| Rules-only baseline | 44 | 97.7% | 100% | 0 |
+| Claude | | *not run yet* | | |
+
+The baseline's rules and the scenarios have the same author, so its score mostly shows that they agree. It's the bar for the model to clear, not proof of quality. [More about the evals](evals/README.md).
 
 ## Status
 
-| Area | State |
+| Part | State |
 |---|---|
-| Spec ([`docs/SPEC.md`](docs/SPEC.md)) | ✅ Frozen 2026-10-03 |
-| Mock ERP ([`services/mock-erp`](services/mock-erp)) | ✅ v1 built: statuses and guards, OData-style reads and actions, chaos, 30 tests |
-| Tools, PGI write tool | ⏳ Oct 5–11 |
-| Agent loop, approvals, console | ⏳ Oct 12–18 |
-| End-to-end v1 | ⏳ Target Oct 19 |
-| Evals, telemetry, cost routing | ⏳ Oct 19–25 |
-| AWS deploy, demo video | ⏳ Oct 26–Nov 1 |
+| [Mock ERP](services/mock-erp): statuses, rules, failures on purpose | ✅ 36 tests |
+| [Copilot API](apps/api): agent, policy, executor, trace, cost per call | ✅ 50 tests, most of them against the real mock ERP over HTTP |
+| [Console](apps/console): queue, evidence, approve / reject / check again, trace | ✅ |
+| [Evals](evals): 44 scenarios, scorer, version comparison | ✅ An unsafe proposal fails CI (with the baseline) |
+| First run against Claude: accuracy, cost per case, recordings for replay | ⏳ needs an API key |
+| Held-out eval set by an independent reviewer | ⏳ |
+| Public URL, demo video | ⏳ containers and [runbook](docs/RUNBOOK.md) are ready |
+| Login | ❌ users are picked from a list ([known limits](docs/RUNBOOK.md#known-limits)) |
+| Cheap model for simple steps | ❌ on purpose: [nothing to save until a live run shows otherwise](docs/adr/005-one-agent-no-framework.md) |
 
-## Repo layout
+**Not in scope:** real SAP systems, fine-tuning, several agents, agent frameworks, a chat window.
+
+## Finding your way
 
 ```
-apps/console        React operator console
-apps/api            copilot: context, agent loop, policy, executor, telemetry
-services/mock-erp   the mock system of record (own process, own DB)
-packages/contracts  shared types and validation
+apps/console        the operator console (React)
+apps/api            the copilot: agent, policy, executor
+services/mock-erp   the simulated ERP (own process, own database)
+packages/contracts  types and validation they share
 prompts/            versioned prompts
 evals/              scenarios, runner, reports
-docs/               spec, ADRs, runbook, failure analysis
+docs/               spec, decisions, failure analysis, runbook
+infra/              containers
 ```
+
+All data is synthetic. **Kestrel Cement** is a fictional company.
